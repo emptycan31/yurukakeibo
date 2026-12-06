@@ -149,7 +149,7 @@ function home(){
   <div class="bar ${c.left<0?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></div>
   <div class="grid"><div class="box"><b>${fy(c.spent)}</b><span>${wl}の支出</span></div><div class="box"><b class="${c.left<0?'neg':'pos'}">${fy(c.left)}</b><span>残り</span></div><div class="box"><b>${c.budget>0?pct+'%':'—'}</b><span>使用率</span></div></div>
   <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>${wl}の収入</span></div><div class="box"><b>${wr.length}件</b><span>${wl}の記録</span></div></div></div>
-  <div class="card"><h2>${wl}の記録</h2>${list||'<div class="empty">この週の記録はないよ</div>'}<p class="note" style="text-align:center">左にスワイプで前の週、右にスワイプで戻ります</p></div>`;
+  <div class="card"><h2>${wl}の記録</h2>${list||'<div class="empty">この週の記録はないよ</div>'}<p class="note" style="text-align:center">右にスワイプで前の週、左にスワイプで戻ります</p></div>`;
 }
 
 function rec(){
@@ -235,83 +235,4 @@ function render(){
   const v={home,rec,ana,sav,set}[tab]();
   document.getElementById('app').innerHTML=`<h1>🐬 ゆる家計簿 🐬</h1>${v}<nav><div>${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</div></nav>`;
 }
-let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)}
-const val=id=>parseInt(document.getElementById(id).value,10);
-
-function act(a,v){
-  if(a==='tab'){tab=v;if(v==='home')wo=0;ui.del=null;ui.imp=false;render();window.scrollTo(0,0);return}
-  if(a==='type'){form.type=v;form.cat=Object.keys(v==='exp'?EC:IC)[0]}
-  else if(a==='cat'){form.cat=v}
-  else if(a==='goRec'){const p=v.split('|');tab='rec';form.type='inc';form.cat=p[0];form.date=p[1];window.scrollTo(0,0)}
-  else if(a==='save'){
-    const n=parseInt(form.amount,10);
-    if(!(n>0)){toast('金額を入れてね');return}
-    if(!form.date){toast('日付を選んでね');return}
-    S.records.push({id:Date.now(),type:form.type,amount:n,cat:form.cat,date:form.date,memo:form.memo.trim()});
-    form.amount='';form.memo='';save();toast('記録したよ🌷');
-  }
-  else if(a==='del'){ui.del=Number(v)}
-  else if(a==='wk'){const n=wo+Number(v);if(n>0||!calc(n))return;wo=n;ui.del=null}
-  else if(a==='rmMon'){xm=xm.filter(x=>x!==v)}
-  else if(a==='payoff'){S.debts=S.debts.filter(x=>x.id!==Number(v));save();toast('完済おめでとう🎉')}
-  else if(a==='repay'){
-    const n=parseInt(DF.ra,10),open=S.debts.filter(x=>x.remain>0),d=open.find(x=>x.id===Number(DF.rw))||open[0];
-    if(!d){toast('返済する借金がないよ');return}
-    if(!(n>0)){toast('返済額を入れてね');return}
-    if(n>d.remain){toast('借金額より多いよ');return}
-    d.remain-=n;DF.ra='';save();toast(d.remain===0?'完済おめでとう🎉':'返済したよ🐬');
-  }
-  else if(a==='makeDebt'){
-    const n=parseInt(DF.amt,10),w=DF.who.trim();
-    if(!w){toast('相手を入れてね');return}
-    if(!(n>0)){toast('借金額を入れてね');return}
-    const d=S.debts.find(x=>x.who===w);
-    if(d){if(d.remain===0)d.total=0;d.total+=n;d.remain+=n}else S.debts.push({id:Date.now(),who:w,total:n,remain:n});
-    DF.who='';DF.amt='';save();toast('追加したよ');
-  }
-  else if(a==='delno'){ui.del=null}
-  else if(a==='delyes'){S.records=S.records.filter(r=>r.id!==Number(v));ui.del=null;save();toast('削除したよ')}
-  else if(a==='saveBud'){const n=val('bud');if(!(n>=0)){toast('金額を入れてね');return}S.budget=n;save();toast('保存したよ')}
-  else if(a==='saveSav'){const g=val('goal'),s=val('saved');if(!(g>=0)||!(s>=0)){toast('金額を入れてね');return}S.goal=g;S.saved=s;save();toast('保存したよ🐷')}
-  else if(a==='addInc'){const d=parseInt(incForm.day,10);if(!(d>=1&&d<=31)){toast('1〜31の日を入れてね');return}S.incDays.push({id:Date.now(),label:incForm.label,day:d});save();toast('追加したよ')}
-  else if(a==='delInc'){S.incDays=S.incDays.filter(d=>d.id!==Number(v));save()}
-  else if(a==='export'){ui.exp=JSON.stringify(S)}
-  else if(a==='copy'){
-    const ta=document.getElementById('ex');ta.select();
-    let ok=false;try{ok=document.execCommand('copy')}catch(e){}
-    if(!ok&&navigator.clipboard){navigator.clipboard.writeText(ui.exp).then(()=>toast('コピーしたよ'),()=>toast('長押しでコピーしてね'));return}
-    toast(ok?'コピーしたよ':'長押しでコピーしてね');return;
-  }
-  else if(a==='impAsk'){
-    try{const d=JSON.parse(impText);if(!d||!Array.isArray(d.records))throw 0;ui.imp=true}catch(e){toast('バックアップの形式が違うみたい');return}
-  }
-  else if(a==='impNo'){ui.imp=false}
-  else if(a==='impYes'){
-    try{const d=JSON.parse(impText);S=Object.assign(defaults(),d);save();impText='';ui.imp=false;ui.exp='';toast('戻したよ🌸')}catch(e){toast('戻せませんでした')}
-  }
-  render();
-}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
-document.addEventListener('input',e=>{
-  const f=e.target.dataset.f;if(!f)return;const v=e.target.value;
-  if(f==='amount'||f==='memo'||f==='date')form[f]=v;
-  else if(f==='imp'){impText=v;ui.imp=false}
-  else if(f==='inclabel')incForm.label=v;
-  else if(f==='incday')incForm.day=v;
-  else if(f==='dwho')DF.who=v;
-  else if(f==='damt')DF.amt=v;
-  else if(f==='rw')DF.rw=v;
-  else if(f==='ra')DF.ra=v;
-  else if(f==='addmon'){if(v){xm.push(v);render()}}
-});
-let sx=0,sy=0;
-document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
-document.addEventListener('touchend',e=>{
-  if(tab!=='home')return;
-  const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
-  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)act('wk',dx<0?'-1':'1');
-},{passive:true});
-render();
-</script>
-</body>
-</html>
+let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove
