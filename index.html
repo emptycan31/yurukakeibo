@@ -26,7 +26,8 @@ h2{font-size:16px;margin:0 0 10px;text-align:center}
 .bar i{display:block;height:100%;background:var(--ac);border-radius:99px;transition:width .3s}
 .bar.over i{background:var(--pk)}
 .neg{color:var(--bad)}.pos{color:var(--ok)}
-.banner{background:var(--soft);border:3px solid var(--pk);border-radius:22px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner{background:var(--soft);border:3px solid transparent;border-radius:22px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner.nb{border-color:transparent;justify-content:center;text-align:center}
 .banner p{margin:0;font-size:14px;line-height:1.5}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 .btn{background:var(--ac);color:#fff;border-radius:99px;padding:11px 20px;font-weight:700;white-space:nowrap}
@@ -75,7 +76,7 @@ button:disabled{opacity:.25;cursor:default}
 <div id="toast" role="status"></div>
 <script>
 const KEY='yuru-kakeibo-v1';
-const EC={'食費':'🍙','日用品':'🧻','交通費':'🚃','美容':'💄','洋服':'👗','趣味':'🎀','医療':'💊','交際費':'🥂','その他':'🌷'};
+const EC={'食費':'🍙','日用品':'🧻','交通費':'🚃','課金':'📱','美容':'💄','洋服':'👗','趣味':'🎀','医療':'💊','交際費':'🥂','その他':'🌷'};
 const IC={'給料':'💼','お小遣い':'🎁','臨時収入':'✨','その他':'🌷'};
 const pad=n=>String(n).padStart(2,'0');
 const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -87,23 +88,24 @@ const md=d=>(d.getMonth()+1)+'/'+d.getDate();
 const fy=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP')+'円';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let storageOk=true;
-const defaults=()=>({budget:10000,start:fmt(T()),records:[],goal:0,saved:0,incDays:[],debts:[]});
+const defaults=()=>({budget:10000,start:fmt(T()),records:[],goal:0,saved:0,incDays:[],debts:[],billBudget:0});
 function load(){try{const r=localStorage.getItem(KEY);if(r)return Object.assign(defaults(),JSON.parse(r))}catch(e){storageOk=false}return defaults()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storageOk=false}}
 let S=load();save();
 let tab='home',form={type:'exp',cat:'食費',date:fmt(T()),amount:'',memo:''},ui={del:null,imp:false,exp:''},impText='',incForm={label:'給料',day:25};
-let wo=0,xm=[],DF={who:'',amt:'',rw:'',ra:''};
+let wo=0,xm=[],xb=[],xi=[],DF={who:'',amt:'',rw:'',ra:''};
 
 function calc(off=0){
   const t=T(),target=addD(mon(t),7*off);let first=parse(S.start);
   S.records.forEach(r=>{const d=parse(r.date);if(d<first)first=d});
   let w=mon(first),carry=0,info=null;const sp={};
-  S.records.forEach(r=>{if(r.type==='exp'){const k=fmt(mon(parse(r.date)));sp[k]=(sp[k]||0)+r.amount}});
+  S.records.forEach(r=>{if(isWk(r)){const k=fmt(mon(parse(r.date)));sp[k]=(sp[k]||0)+r.amount}});
   while(w<=target){const b=S.budget+carry,s=sp[fmt(w)]||0;info={start:w,carry,budget:b,spent:s,left:b-s};carry=Math.min(0,b-s);w=addD(w,7)}
   return info;
 }
 const weekRecs=c=>{const a=fmt(c.start),b=fmt(addD(c.start,6));return S.records.filter(r=>r.date>=a&&r.date<=b)};
 const sorted=()=>S.records.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+const isWk=r=>r.type==='exp'&&r.cat!=='課金';
 const sum=(l,t)=>l.filter(r=>r.type===t).reduce((a,r)=>a+r.amount,0);
 
 function reminders(){
@@ -131,7 +133,7 @@ function row(r,del){
 }
 
 function home(){
-  const c=calc(wo),wr=weekRecs(c),wl=wo===0?'今週':'この週';
+  const c=calc(wo),wr=weekRecs(c),we=wr.filter(isWk),wl=wo===0?'今週':'この週';
   const pct=c.budget>0?Math.round(c.spent/c.budget*100):(c.spent>0?100:0);
   const rm=(wo===0?reminders():[]).map(r=>{
     const msg=r.diff>0?`「${esc(r.inc.label)}」の日（${md(r.occ)}）まであと${r.diff}日。そろそろ記録の準備を💰`:r.diff===0?`今日は「${esc(r.inc.label)}」の日。収入を記録しよう💰`:`「${esc(r.inc.label)}」の日（${md(r.occ)}）から${-r.diff}日。まだ記録がないよ💰`;
@@ -139,22 +141,23 @@ function home(){
   }).join('');
   let lo=0,ls='';
   if(wo<0&&c.left>0){lo=c.left;ls='この週'}else if(wo===0){const p=calc(-1);if(p&&p.left>0){lo=p.left;ls='先週'}}
-  const sb=lo>0?`<div class="banner"><p>${ls}の使い残し${fy(lo)}は、貯金に回そう🐷</p><button class="btn" data-a="tab" data-v="sav">貯金へ</button></div>`:'';
+  const sb=lo>0?`<div class="banner nb"><p>${ls}の使い残し${fy(lo)}は、貯金に回そう🐷</p></div>`:'';
   const wd='日月火水木金土',days={};
-  wr.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
+  we.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   const list=Object.keys(days).sort().map(k=>{const d=parse(k);return `<div class="dh">${md(d)}（${wd[d.getDay()]}）</div>`+days[k].sort((a,b)=>a.id-b.id).map(r=>row(r,true)).join('')}).join('');
   return `${rm}${sb}<div class="card"><div class="wk"><button class="x" data-a="wk" data-v="-1" ${calc(wo-1)?'':'disabled'} aria-label="前の週">‹</button><div class="sub">${md(c.start)}（日）〜${md(addD(c.start,6))}（土）<br>${wo===0?'今週':wo===-1?'前週':(-wo)+'週前'}</div><button class="x" data-a="wk" data-v="1" ${wo<0?'':'disabled'} aria-label="次の週">›</button></div>
   <div class="sub" style="margin:0">${wl}使える金額</div><div class="big ${c.budget<0?'neg':''}">${fy(c.budget)}</div>
   <div class="sub">基本 ${fy(S.budget)} ＋ 繰越 ${fy(c.carry)}</div>
   <div class="bar ${c.left<0?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></div>
   <div class="grid"><div class="box"><b>${fy(c.spent)}</b><span>${wl}の支出</span></div><div class="box"><b class="${c.left<0?'neg':'pos'}">${fy(c.left)}</b><span>残り</span></div><div class="box"><b>${c.budget>0?pct+'%':'—'}</b><span>使用率</span></div></div>
-  <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>${wl}の収入</span></div><div class="box"><b>${wr.length}件</b><span>${wl}の記録</span></div></div></div>
-  <div class="card"><h2>${wl}の記録</h2>${list||'<div class="empty">この週の記録はないよ</div>'}<p class="note" style="text-align:center">右にスワイプで前の週、左にスワイプで戻ります</p></div>`;
+  <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>${wl}の収入</span></div><div class="box"><b>${we.length}件</b><span>${wl}の記録</span></div></div></div>
+  <div class="card"><h2>${wl}の記録</h2>${list||'<div class="empty">この週の記録はないよ</div>'}</div>
+  <div style="height:24px"></div>${billSection()}`;
 }
 
 function rec(){
   const cats=form.type==='exp'?EC:IC;
-  const list=weekRecs(calc()).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const list=weekRecs(calc()).filter(isWk).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   return `<div class="card"><h2>記録</h2>
   <div class="seg"><button class="${form.type==='exp'?'on':''}" data-a="type" data-v="exp">支出</button><button class="${form.type==='inc'?'on':''}" data-a="type" data-v="inc">収入</button></div>
   <label for="amt">金額（円）</label><input id="amt" type="number" inputmode="numeric" min="1" placeholder="1000" value="${esc(form.amount)}" data-f="amount">
@@ -162,29 +165,53 @@ function rec(){
   <label for="dt">日付</label><input id="dt" type="date" value="${form.date}" data-f="date">
   <label for="memo">メモ（なくてOK）</label><input id="memo" type="text" maxlength="40" value="${esc(form.memo)}" data-f="memo">
   <button class="btn w" data-a="save">記録する</button></div>
-  <div class="card"><h2>今週の記録</h2>${list.length?list.map(r=>row(r,true)).join(''):'<div class="empty">記録するとここに並ぶよ</div>'}</div>`;
+  ${form.type==='inc'?incSection():`<div class="card"><h2>今週の記録</h2>${list.length?list.map(r=>row(r,true)).join(''):'<div class="empty">記録するとここに並ぶよ</div>'}</div>`}`;
 }
 
 function mCard(y,m,key){
   const a=y+'-'+pad(m+1),l=S.records.filter(r=>r.date.slice(0,7)===a),i=sum(l,'inc'),e=sum(l,'exp');
   return `<div class="card"><h2>月別の合計（${y===T().getFullYear()?'':y+'年'}${m+1}月）${key?`<button class="x" data-a="rmMon" data-v="${key}" aria-label="閉じる">✕</button>`:''}</h2><div class="grid"><div class="box"><b class="pos">${fy(i)}</b><span>収入</span></div><div class="box"><b>${fy(e)}</b><span>支出</span></div><div class="box"><b class="${i-e<0?'neg':''}">${fy(i-e)}</b><span>収支</span></div></div></div>`;
 }
-function monOpts(){
+function monOpts(lst,n0){
   const t=T();let f=parse(S.start);S.records.forEach(r=>{const d=parse(r.date);if(d<f)f=d});
-  const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),shown=new Set(xm),out=[];
-  shown.add(key(t));shown.add(key(new Date(t.getFullYear(),t.getMonth()-1,1)));
-  for(let n=2;n<=36;n++){
+  const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),shown=new Set(lst),out=[];
+  for(let n=n0;n<=36;n++){
     const d=new Date(t.getFullYear(),t.getMonth()-n,1);
     if(n>12&&d<new Date(f.getFullYear(),f.getMonth(),1))break;
     if(!shown.has(key(d)))out.push(key(d));
   }
   return out;
 }
+const mLabel=(y,m)=>(y===T().getFullYear()?'':y+'年')+(m+1)+'月';
+function monPick(f,op){
+  return op.length?`<div class="card"><label for="${f}" style="margin-top:0">ほかの月を見る</label><select id="${f}" data-f="${f}"><option value="">月を選んでね</option>${op.map(k=>`<option value="${k}">${k.slice(0,4)}年${+k.slice(5)}月</option>`).join('')}</select></div>`:'';
+}
+const monRecs=(a,f)=>S.records.filter(r=>f(r)&&r.date.slice(0,7)===a).sort((p,q)=>q.date.localeCompare(p.date)||q.id-p.id);
+function billCard(y,m,key){
+  const l=monRecs(y+'-'+pad(m+1),r=>r.type==='exp'&&r.cat==='課金'),sp=sum(l,'exp'),bd=S.billBudget,left=bd-sp,pct=bd>0?Math.round(sp/bd*100):0;
+  const ttl=key?`${mLabel(y,m)}の課金<button class="x" data-a="rmBill" data-v="${key}" aria-label="閉じる">✕</button>`:'今月の課金';
+  return `<div class="card"><h2>${ttl}</h2><div class="grid"><div class="box"><b>${bd>0?fy(bd):'未設定'}</b><span>使える金額</span></div><div class="box"><b>${fy(sp)}</b><span>使った金額</span></div><div class="box"><b class="${bd>0&&left<0?'neg':'pos'}">${bd>0?fy(left):'—'}</b><span>残り</span></div></div>
+  ${bd>0?`<div class="bar ${left<0?'over':''}"><i style="width:${Math.min(100,pct)}%"></i></div>`:`<p class="note" style="text-align:center">月の使える金額は設定タブで決められます</p>`}
+  ${l.length?`<div style="margin-top:10px">${l.map(r=>row(r,true)).join('')}</div>`:'<div class="empty">この月の課金はないよ</div>'}</div>`;
+}
+function billSection(){
+  const t=T();
+  return billCard(t.getFullYear(),t.getMonth(),'')+xb.map(x=>{const q=x.split('-').map(Number);return billCard(q[0],q[1]-1,x)}).join('')+monPick('addbill',monOpts(xb,1));
+}
+function incCard(y,m,key){
+  const l=monRecs(y+'-'+pad(m+1),r=>r.type==='inc');
+  const ttl=key?`${mLabel(y,m)}の記録<button class="x" data-a="rmInc" data-v="${key}" aria-label="閉じる">✕</button>`:'今月の記録';
+  return `<div class="card"><h2>${ttl}</h2><div class="sub" style="margin:-6px 0 6px">収入の合計 ${fy(sum(l,'inc'))}</div>${l.length?l.map(r=>row(r,true)).join(''):'<div class="empty">この月の収入の記録はないよ</div>'}</div>`;
+}
+function incSection(){
+  const t=T();
+  return incCard(t.getFullYear(),t.getMonth(),'')+xi.map(x=>{const q=x.split('-').map(Number);return incCard(q[0],q[1]-1,x)}).join('')+monPick('addinc',monOpts(xi,1));
+}
 function ana(){
-  const t=T(),c=calc(),wr=weekRecs(c).filter(r=>r.type==='exp'),by={};
+  const t=T(),c=calc(),wr=weekRecs(c).filter(isWk),by={};
   wr.forEach(r=>by[r.cat]=(by[r.cat]||0)+r.amount);
   const ks=Object.keys(by).sort((a,b)=>by[b]-by[a]),tot=c.spent||1;
-  const pm=new Date(t.getFullYear(),t.getMonth()-1,1),op=monOpts();
+  const pm=new Date(t.getFullYear(),t.getMonth()-1,1),op=monOpts(xm,2);
   return `<div class="card"><h2>今週のカテゴリー別支出</h2><div class="sub" style="margin:-6px 0 8px">${md(c.start)}〜${md(addD(c.start,6))}</div>
   ${ks.length?ks.map(k=>`<div class="cat"><div><span>${EC[k]||'🌷'} ${esc(k)}</span><b>${fy(by[k])}（${Math.round(by[k]/tot*100)}%）</b></div><div class="bar"><i style="width:${Math.round(by[k]/tot*100)}%"></i></div></div>`).join(''):'<div class="empty">今週の支出はまだないよ</div>'}</div>
   ${mCard(t.getFullYear(),t.getMonth(),'')}${mCard(pm.getFullYear(),pm.getMonth(),'')}
@@ -213,26 +240,4 @@ function sav(){
 }
 
 function set(){
-  return `<div class="card"><h2>毎週の基本予算</h2><label for="bud">1週間（日〜土）に使える金額（円）</label><input id="bud" type="number" inputmode="numeric" min="0" value="${S.budget}">
-  <button class="btn w" data-a="saveBud">保存する</button>
-  <p class="note">使い残しは翌週へ繰り越さず、貯金に回しましょう。使いすぎた分だけ、翌週の予算から差し引かれます。変更は過去の週の計算にも反映されます。</p></div>
-  <div class="card"><h2>収入日のお知らせ</h2>
-  ${S.incDays.length?S.incDays.map(d=>`<div class="row"><span class="em">${IC[d.label]||'🌷'}</span><div class="rm"><b>${esc(d.label)}</b><small>毎月${d.day}日（2日前から知らせます）</small></div><button class="x" data-a="delInc" data-v="${d.id}" aria-label="削除">🗑</button></div>`).join(''):'<div class="empty">まだ登録がないよ</div>'}
-  <label for="il">種類</label><select id="il" data-f="inclabel">${Object.keys(IC).map(k=>`<option ${incForm.label===k?'selected':''}>${k}</option>`).join('')}</select>
-  <label for="id">毎月何日？（月末より大きい日は月末になります）</label><input id="id" type="number" inputmode="numeric" min="1" max="31" value="${incForm.day}" data-f="incday">
-  <button class="btn w" data-a="addInc">追加する</button>
-  <p class="note">アプリを開いたとき、収入日の2日前からホームに知らせが出ます。記録すると消えます。</p></div>
-  <div class="card"><h2>バックアップ</h2>
-  <button class="btn w ghost" style="margin-top:0" data-a="export">バックアップを作る</button>
-  ${ui.exp?`<label for="ex">下の文字をコピーして、メモなどに保存してね</label><textarea id="ex" readonly>${esc(ui.exp)}</textarea><button class="btn w" data-a="copy">コピーする</button>`:''}
-  <label for="im" style="margin-top:18px">バックアップから戻す（貼り付け）</label><textarea id="im" data-f="imp" placeholder="コピーしたバックアップを貼り付け">${esc(impText)}</textarea>
-  ${ui.imp?`<div class="cf" style="margin-top:10px">いまのデータは上書きされます。戻す？<button data-a="impYes">はい</button><button data-a="impNo">やめる</button></div>`:`<button class="btn w ghost" data-a="impAsk">この内容で戻す</button>`}
-  <p class="note">データはこの端末・このブラウザの中だけに保存されます。ブラウザのデータ削除や機種変更で消えるので、ときどきバックアップを取ってね。${storageOk?'':'<br><b class="neg">いまのブラウザでは保存できない状態です。</b>'}</p></div>`;
-}
-
-const TABS=[['home','🏠','ホーム'],['rec','✏️','記録'],['ana','🍰','分析'],['sav','🐷','貯金'],['set','⚙️','設定']];
-function render(){
-  const v={home,rec,ana,sav,set}[tab]();
-  document.getElementById('app').innerHTML=`<h1>🐬 ゆる家計簿 🐬</h1>${v}<nav><div>${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</div></nav>`;
-}
-let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove
+  return `<div class="card"><h2>毎週の基本予算</h2><div class="sub" style="margin:-6px 0 6px;font-size:12px">${(()=>{const a=mon(T()),f=d=>fmt(d).split('-').join('/');return f(a)+' - '+f(addD(a,6))+'（今週）'})()}</div><label 
