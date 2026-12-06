@@ -61,6 +61,12 @@ nav button span{display:block;font-size:22px}
 nav button.on{background:var(--soft);color:var(--ac);font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90%}
 #toast.on{opacity:1;transform:translateX(-50%)}
+.wk{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.wk .sub{margin:0;line-height:1.5}.wk .x{font-size:30px;color:var(--ac);padding:0 10px}
+button:disabled{opacity:.25;cursor:default}
+.dh{font-size:13px;font-weight:700;color:var(--ac);margin:12px 0 2px}
+.kv{display:flex;justify-content:space-between;padding:3px 0;font-size:15px}.kv span{color:var(--sub)}
+.dbt{padding:10px 0;border-bottom:2px solid var(--soft)}.dbt:last-child{border:0}.dbt .bar{margin-top:8px;height:12px;border-width:2px}
+.bw{position:relative}.pay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--pk);color:#fff;font-weight:800;font-size:13px;border-radius:99px;padding:5px 20px;box-shadow:0 2px 0 var(--line)}
 .note{font-size:12px;color:var(--sub);line-height:1.6;margin:8px 0 0}
 </style>
 </head>
@@ -75,24 +81,25 @@ const pad=n=>String(n).padStart(2,'0');
 const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const mon=d=>addD(d,-((d.getDay()+6)%7));
+const mon=d=>addD(d,-d.getDay());
 const T=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
 const md=d=>(d.getMonth()+1)+'/'+d.getDate();
 const fy=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP')+'円';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let storageOk=true;
-const defaults=()=>({budget:10000,start:fmt(T()),records:[],goal:0,saved:0,incDays:[]});
+const defaults=()=>({budget:10000,start:fmt(T()),records:[],goal:0,saved:0,incDays:[],debts:[]});
 function load(){try{const r=localStorage.getItem(KEY);if(r)return Object.assign(defaults(),JSON.parse(r))}catch(e){storageOk=false}return defaults()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storageOk=false}}
 let S=load();save();
 let tab='home',form={type:'exp',cat:'食費',date:fmt(T()),amount:'',memo:''},ui={del:null,imp:false,exp:''},impText='',incForm={label:'給料',day:25};
+let wo=0,xm=[],DF={who:'',amt:'',rw:'',ra:''};
 
-function calc(){
-  const t=T(),cur=mon(t);let first=parse(S.start);
+function calc(off=0){
+  const t=T(),target=addD(mon(t),7*off);let first=parse(S.start);
   S.records.forEach(r=>{const d=parse(r.date);if(d<first)first=d});
-  let w=mon(first),carry=0,info;const sp={};
+  let w=mon(first),carry=0,info=null;const sp={};
   S.records.forEach(r=>{if(r.type==='exp'){const k=fmt(mon(parse(r.date)));sp[k]=(sp[k]||0)+r.amount}});
-  while(w<=cur){const b=S.budget+carry,s=sp[fmt(w)]||0;info={start:w,carry,budget:b,spent:s,left:b-s};carry=b-s;w=addD(w,7)}
+  while(w<=target){const b=S.budget+carry,s=sp[fmt(w)]||0;info={start:w,carry,budget:b,spent:s,left:b-s};carry=Math.min(0,b-s);w=addD(w,7)}
   return info;
 }
 const weekRecs=c=>{const a=fmt(c.start),b=fmt(addD(c.start,6));return S.records.filter(r=>r.date>=a&&r.date<=b)};
@@ -124,60 +131,91 @@ function row(r,del){
 }
 
 function home(){
-  const c=calc(),wr=weekRecs(c);
+  const c=calc(wo),wr=weekRecs(c),wl=wo===0?'今週':'この週';
   const pct=c.budget>0?Math.round(c.spent/c.budget*100):(c.spent>0?100:0);
-  const cs=c.carry>0?'+'+fy(c.carry):fy(c.carry);
-  const rm=reminders().map(r=>{
+  const rm=(wo===0?reminders():[]).map(r=>{
     const msg=r.diff>0?`「${esc(r.inc.label)}」の日（${md(r.occ)}）まであと${r.diff}日。そろそろ記録の準備を💰`:r.diff===0?`今日は「${esc(r.inc.label)}」の日。収入を記録しよう💰`:`「${esc(r.inc.label)}」の日（${md(r.occ)}）から${-r.diff}日。まだ記録がないよ💰`;
     return `<div class="banner"><p>${msg}</p><button class="btn" data-a="goRec" data-v="${esc(r.inc.label)}|${fmt(r.occ)}">記録する</button></div>`;
   }).join('');
-  const rec=sorted().slice(0,5);
-  return `${rm}<div class="card"><div class="sub" style="margin:0 0 6px">${md(c.start)}（月）〜${md(addD(c.start,6))}（日）</div>
-  <div class="sub" style="margin:0">今週使える金額</div><div class="big ${c.budget<0?'neg':''}">${fy(c.budget)}</div>
-  <div class="sub">基本 ${fy(S.budget)} ＋ 繰越 ${cs}</div>
+  let lo=0,ls='';
+  if(wo<0&&c.left>0){lo=c.left;ls='この週'}else if(wo===0){const p=calc(-1);if(p&&p.left>0){lo=p.left;ls='先週'}}
+  const sb=lo>0?`<div class="banner"><p>${ls}の使い残し${fy(lo)}は、貯金に回そう🐷</p><button class="btn" data-a="tab" data-v="sav">貯金へ</button></div>`:'';
+  const wd='日月火水木金土',days={};
+  wr.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
+  const list=Object.keys(days).sort().map(k=>{const d=parse(k);return `<div class="dh">${md(d)}（${wd[d.getDay()]}）</div>`+days[k].sort((a,b)=>a.id-b.id).map(r=>row(r,true)).join('')}).join('');
+  return `${rm}${sb}<div class="card"><div class="wk"><button class="x" data-a="wk" data-v="-1" ${calc(wo-1)?'':'disabled'} aria-label="前の週">‹</button><div class="sub">${md(c.start)}（日）〜${md(addD(c.start,6))}（土）<br>${wo===0?'今週':wo===-1?'前週':(-wo)+'週前'}</div><button class="x" data-a="wk" data-v="1" ${wo<0?'':'disabled'} aria-label="次の週">›</button></div>
+  <div class="sub" style="margin:0">${wl}使える金額</div><div class="big ${c.budget<0?'neg':''}">${fy(c.budget)}</div>
+  <div class="sub">基本 ${fy(S.budget)} ＋ 繰越 ${fy(c.carry)}</div>
   <div class="bar ${c.left<0?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></div>
-  <div class="grid"><div class="box"><b>${fy(c.spent)}</b><span>今週の支出</span></div><div class="box"><b class="${c.left<0?'neg':'pos'}">${fy(c.left)}</b><span>残り</span></div><div class="box"><b>${c.budget>0?pct+'%':'—'}</b><span>使用率</span></div></div>
-  <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>今週の収入</span></div><div class="box"><b>${wr.length}件</b><span>今週の記録</span></div></div></div>
-  <div class="card"><h2>最近の記録</h2>${rec.length?rec.map(r=>row(r,false)).join(''):'<div class="empty">まだ記録がないよ。「記録」から入れてみよう🌷</div>'}</div>`;
+  <div class="grid"><div class="box"><b>${fy(c.spent)}</b><span>${wl}の支出</span></div><div class="box"><b class="${c.left<0?'neg':'pos'}">${fy(c.left)}</b><span>残り</span></div><div class="box"><b>${c.budget>0?pct+'%':'—'}</b><span>使用率</span></div></div>
+  <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>${wl}の収入</span></div><div class="box"><b>${wr.length}件</b><span>${wl}の記録</span></div></div></div>
+  <div class="card"><h2>${wl}の記録</h2>${list||'<div class="empty">この週の記録はないよ</div>'}<p class="note" style="text-align:center">左にスワイプで前の週、右にスワイプで戻ります</p></div>`;
 }
 
 function rec(){
   const cats=form.type==='exp'?EC:IC;
-  const list=sorted().slice(0,100);
-  return `<div class="card"><h2>きろく</h2>
+  const list=weekRecs(calc()).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  return `<div class="card"><h2>記録</h2>
   <div class="seg"><button class="${form.type==='exp'?'on':''}" data-a="type" data-v="exp">支出</button><button class="${form.type==='inc'?'on':''}" data-a="type" data-v="inc">収入</button></div>
   <label for="amt">金額（円）</label><input id="amt" type="number" inputmode="numeric" min="1" placeholder="1000" value="${esc(form.amount)}" data-f="amount">
   <label>カテゴリー</label><div class="chips">${Object.keys(cats).map(k=>`<button class="chip ${form.cat===k?'on':''}" data-a="cat" data-v="${k}">${cats[k]} ${k}</button>`).join('')}</div>
   <label for="dt">日付</label><input id="dt" type="date" value="${form.date}" data-f="date">
   <label for="memo">メモ（なくてOK）</label><input id="memo" type="text" maxlength="40" value="${esc(form.memo)}" data-f="memo">
   <button class="btn w" data-a="save">記録する</button></div>
-  <div class="card"><h2>記録の一覧</h2>${list.length?list.map(r=>row(r,true)).join(''):'<div class="empty">記録するとここに並ぶよ</div>'}</div>`;
+  <div class="card"><h2>今週の記録</h2>${list.length?list.map(r=>row(r,true)).join(''):'<div class="empty">記録するとここに並ぶよ</div>'}</div>`;
 }
 
+function mCard(y,m,key){
+  const a=y+'-'+pad(m+1),l=S.records.filter(r=>r.date.slice(0,7)===a),i=sum(l,'inc'),e=sum(l,'exp');
+  return `<div class="card"><h2>月別の合計（${y===T().getFullYear()?'':y+'年'}${m+1}月）${key?`<button class="x" data-a="rmMon" data-v="${key}" aria-label="閉じる">✕</button>`:''}</h2><div class="grid"><div class="box"><b class="pos">${fy(i)}</b><span>収入</span></div><div class="box"><b>${fy(e)}</b><span>支出</span></div><div class="box"><b class="${i-e<0?'neg':''}">${fy(i-e)}</b><span>収支</span></div></div></div>`;
+}
+function monOpts(){
+  const t=T();let f=parse(S.start);S.records.forEach(r=>{const d=parse(r.date);if(d<f)f=d});
+  const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),shown=new Set(xm),out=[];
+  shown.add(key(t));shown.add(key(new Date(t.getFullYear(),t.getMonth()-1,1)));
+  for(let n=2;n<=36;n++){
+    const d=new Date(t.getFullYear(),t.getMonth()-n,1);
+    if(n>12&&d<new Date(f.getFullYear(),f.getMonth(),1))break;
+    if(!shown.has(key(d)))out.push(key(d));
+  }
+  return out;
+}
 function ana(){
-  const c=calc(),wr=weekRecs(c).filter(r=>r.type==='exp'),by={};
+  const t=T(),c=calc(),wr=weekRecs(c).filter(r=>r.type==='exp'),by={};
   wr.forEach(r=>by[r.cat]=(by[r.cat]||0)+r.amount);
   const ks=Object.keys(by).sort((a,b)=>by[b]-by[a]),tot=c.spent||1;
-  const ti=sum(S.records,'inc'),te=sum(S.records,'exp');
+  const pm=new Date(t.getFullYear(),t.getMonth()-1,1),op=monOpts();
   return `<div class="card"><h2>今週のカテゴリー別支出</h2><div class="sub" style="margin:-6px 0 8px">${md(c.start)}〜${md(addD(c.start,6))}</div>
   ${ks.length?ks.map(k=>`<div class="cat"><div><span>${EC[k]||'🌷'} ${esc(k)}</span><b>${fy(by[k])}（${Math.round(by[k]/tot*100)}%）</b></div><div class="bar"><i style="width:${Math.round(by[k]/tot*100)}%"></i></div></div>`).join(''):'<div class="empty">今週の支出はまだないよ</div>'}</div>
-  <div class="card"><h2>全期間の合計</h2><div class="grid"><div class="box"><b class="pos">${fy(ti)}</b><span>収入</span></div><div class="box"><b>${fy(te)}</b><span>支出</span></div><div class="box"><b class="${ti-te<0?'neg':''}">${fy(ti-te)}</b><span>収支</span></div></div></div>`;
+  ${mCard(t.getFullYear(),t.getMonth(),'')}${mCard(pm.getFullYear(),pm.getMonth(),'')}
+  ${xm.map(x=>{const q=x.split('-').map(Number);return mCard(q[0],q[1]-1,x)}).join('')}
+  ${op.length?`<div class="card"><label for="am" style="margin-top:0">ほかの月を見る</label><select id="am" data-f="addmon"><option value="">月を選んでね</option>${op.map(k=>`<option value="${k}">${k.slice(0,4)}年${+k.slice(5)}月</option>`).join('')}</select></div>`:''}`;
 }
 
 function sav(){
   const rate=S.goal>0?Math.round(S.saved/S.goal*100):0;
+  const open=S.debts.filter(d=>d.remain>0);
+  const dl=S.debts.length?S.debts.map(d=>{const r=d.total>0?Math.round((d.total-d.remain)/d.total*100):0;return `<div class="dbt"><div class="kv"><span>相手</span><b>${esc(d.who)}</b></div><div class="kv"><span>現在の借金額</span><b>${fy(d.remain)}</b></div><div class="kv"><span>達成率</span><b>${r}%</b></div><div class="bw"><div class="bar"><i style="width:${r}%"></i></div>${d.remain===0?`<button class="pay" data-a="payoff" data-v="${d.id}">完済</button>`:''}</div></div>`}).join(''):'<div class="empty">借金はないよ🎉</div>';
   return `<div class="card"><h2>貯金</h2><div class="sub" style="margin:0">現在の貯金額</div><div class="big">${fy(S.saved)}</div>
   <div class="sub">目標 ${fy(S.goal)} ／ 達成率 ${S.goal>0?rate+'%':'—'}</div>
   <div class="bar"><i style="width:${Math.min(100,Math.max(0,rate))}%"></i></div></div>
   <div class="card"><h2>貯金を更新</h2><label for="goal">貯金目標（円）</label><input id="goal" type="number" inputmode="numeric" min="0" value="${S.goal}">
   <label for="saved">現在の貯金額（円）</label><input id="saved" type="number" inputmode="numeric" min="0" value="${S.saved}">
-  <button class="btn w" data-a="saveSav">保存する</button></div>`;
+  <button class="btn w" data-a="saveSav">保存する</button></div>
+  <div style="height:24px"></div>
+  <div class="card"><h2>借金</h2>${dl}</div>
+  <div class="card"><h2>借金を返済</h2>${open.length?`<label for="rw" style="margin-top:0">相手</label><select id="rw" data-f="rw">${open.map(d=>`<option value="${d.id}" ${String(DF.rw)===String(d.id)?'selected':''}>${esc(d.who)}（残り${fy(d.remain)}）</option>`).join('')}</select>
+  <label for="ra">今回の返済額（円）</label><input id="ra" type="number" inputmode="numeric" min="1" value="${esc(DF.ra)}" data-f="ra">
+  <button class="btn w" data-a="repay">返済する</button>`:'<div class="empty">返済する借金はないよ</div>'}</div>
+  <div class="card"><h2>借金を作る</h2><label for="dw" style="margin-top:0">相手（入力・選択）</label><input id="dw" type="text" list="dlist" maxlength="20" value="${esc(DF.who)}" data-f="dwho"><datalist id="dlist">${S.debts.map(d=>`<option value="${esc(d.who)}">`).join('')}</datalist>
+  <label for="da">借金額（円）</label><input id="da" type="number" inputmode="numeric" min="1" value="${esc(DF.amt)}" data-f="damt">
+  <button class="btn w" data-a="makeDebt">借金する</button></div>`;
 }
 
 function set(){
-  return `<div class="card"><h2>毎週の基本予算</h2><label for="bud">1週間（月〜日）に使える金額（円）</label><input id="bud" type="number" inputmode="numeric" min="0" value="${S.budget}">
+  return `<div class="card"><h2>毎週の基本予算</h2><label for="bud">1週間（日〜土）に使える金額（円）</label><input id="bud" type="number" inputmode="numeric" min="0" value="${S.budget}">
   <button class="btn w" data-a="saveBud">保存する</button>
-  <p class="note">使い残し・使いすぎは翌週へ繰り越されます。変更は繰越の計算も含めて全期間に反映されます。</p></div>
+  <p class="note">使い残しは翌週へ繰り越さず、貯金に回しましょう。使いすぎた分だけ、翌週の予算から差し引かれます。変更は過去の週の計算にも反映されます。</p></div>
   <div class="card"><h2>収入日のお知らせ</h2>
   ${S.incDays.length?S.incDays.map(d=>`<div class="row"><span class="em">${IC[d.label]||'🌷'}</span><div class="rm"><b>${esc(d.label)}</b><small>毎月${d.day}日（2日前から知らせます）</small></div><button class="x" data-a="delInc" data-v="${d.id}" aria-label="削除">🗑</button></div>`).join(''):'<div class="empty">まだ登録がないよ</div>'}
   <label for="il">種類</label><select id="il" data-f="inclabel">${Object.keys(IC).map(k=>`<option ${incForm.label===k?'selected':''}>${k}</option>`).join('')}</select>
@@ -195,13 +233,13 @@ function set(){
 const TABS=[['home','🏠','ホーム'],['rec','✏️','記録'],['ana','🍰','分析'],['sav','🐷','貯金'],['set','⚙️','設定']];
 function render(){
   const v={home,rec,ana,sav,set}[tab]();
-  document.getElementById('app').innerHTML=`<h1>🌸 ゆる家計簿 🌸</h1>${v}<nav><div>${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</div></nav>`;
+  document.getElementById('app').innerHTML=`<h1>🐬 ゆる家計簿 🐬</h1>${v}<nav><div>${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</div></nav>`;
 }
 let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)}
 const val=id=>parseInt(document.getElementById(id).value,10);
 
 function act(a,v){
-  if(a==='tab'){tab=v;ui.del=null;ui.imp=false;render();window.scrollTo(0,0);return}
+  if(a==='tab'){tab=v;if(v==='home')wo=0;ui.del=null;ui.imp=false;render();window.scrollTo(0,0);return}
   if(a==='type'){form.type=v;form.cat=Object.keys(v==='exp'?EC:IC)[0]}
   else if(a==='cat'){form.cat=v}
   else if(a==='goRec'){const p=v.split('|');tab='rec';form.type='inc';form.cat=p[0];form.date=p[1];window.scrollTo(0,0)}
@@ -213,6 +251,24 @@ function act(a,v){
     form.amount='';form.memo='';save();toast('記録したよ🌷');
   }
   else if(a==='del'){ui.del=Number(v)}
+  else if(a==='wk'){const n=wo+Number(v);if(n>0||!calc(n))return;wo=n;ui.del=null}
+  else if(a==='rmMon'){xm=xm.filter(x=>x!==v)}
+  else if(a==='payoff'){S.debts=S.debts.filter(x=>x.id!==Number(v));save();toast('完済おめでとう🎉')}
+  else if(a==='repay'){
+    const n=parseInt(DF.ra,10),open=S.debts.filter(x=>x.remain>0),d=open.find(x=>x.id===Number(DF.rw))||open[0];
+    if(!d){toast('返済する借金がないよ');return}
+    if(!(n>0)){toast('返済額を入れてね');return}
+    if(n>d.remain){toast('借金額より多いよ');return}
+    d.remain-=n;DF.ra='';save();toast(d.remain===0?'完済おめでとう🎉':'返済したよ🐬');
+  }
+  else if(a==='makeDebt'){
+    const n=parseInt(DF.amt,10),w=DF.who.trim();
+    if(!w){toast('相手を入れてね');return}
+    if(!(n>0)){toast('借金額を入れてね');return}
+    const d=S.debts.find(x=>x.who===w);
+    if(d){if(d.remain===0)d.total=0;d.total+=n;d.remain+=n}else S.debts.push({id:Date.now(),who:w,total:n,remain:n});
+    DF.who='';DF.amt='';save();toast('追加したよ');
+  }
   else if(a==='delno'){ui.del=null}
   else if(a==='delyes'){S.records=S.records.filter(r=>r.id!==Number(v));ui.del=null;save();toast('削除したよ')}
   else if(a==='saveBud'){const n=val('bud');if(!(n>=0)){toast('金額を入れてね');return}S.budget=n;save();toast('保存したよ')}
@@ -242,7 +298,19 @@ document.addEventListener('input',e=>{
   else if(f==='imp'){impText=v;ui.imp=false}
   else if(f==='inclabel')incForm.label=v;
   else if(f==='incday')incForm.day=v;
+  else if(f==='dwho')DF.who=v;
+  else if(f==='damt')DF.amt=v;
+  else if(f==='rw')DF.rw=v;
+  else if(f==='ra')DF.ra=v;
+  else if(f==='addmon'){if(v){xm.push(v);render()}}
 });
+let sx=0,sy=0;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(tab!=='home')return;
+  const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)act('wk',dx<0?'-1':'1');
+},{passive:true});
 render();
 </script>
 </body>
