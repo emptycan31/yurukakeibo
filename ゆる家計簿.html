@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ゆる家計簿</title>
+<style>
+:root{--bg:#dff1fc;--dot:rgba(255,255,255,.75);--card:#fff;--soft:#f0f8ff;--line:#bfe3f8;--tx:#24425e;--sub:#6b88a3;--ac:#3b9be0;--pk:#ff8fb1;--bad:#e0566e;--ok:#2f9e7a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12202c;--dot:rgba(255,255,255,.05);--card:#1b2e3e;--soft:#223a4d;--line:#35566f;--tx:#e3f1fb;--sub:#8fb0c8;--ac:#6cb8f0;--pk:#ff9fbd;--bad:#ff7a90;--ok:#5fd0a8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12202c;--dot:rgba(255,255,255,.05);--card:#1b2e3e;--soft:#223a4d;--line:#35566f;--tx:#e3f1fb;--sub:#8fb0c8;--ac:#6cb8f0;--pk:#ff9fbd;--bad:#ff7a90;--ok:#5fd0a8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--bg);background-image:radial-gradient(circle,var(--dot) 3px,transparent 4px);background-size:34px 34px;color:var(--tx);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:520px;margin:0 auto;padding:14px 14px 110px}
+h1{font-size:22px;text-align:center;margin:6px 0 14px;letter-spacing:.03em}
+h2{font-size:16px;margin:0 0 10px;text-align:center}
+.card{background:var(--card);border-radius:28px;padding:18px;margin-bottom:14px;box-shadow:0 6px 0 var(--line)}
+.big{font-size:38px;font-weight:800;text-align:center;line-height:1.2}
+.sub{color:var(--sub);font-size:13px;text-align:center;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.box{background:var(--soft);border-radius:18px;padding:10px 4px;text-align:center}
+.box b{display:block;font-size:17px;margin-bottom:2px}
+.box span{font-size:12px;color:var(--sub)}
+.bar{height:16px;border-radius:99px;background:var(--soft);border:3px solid var(--line);overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:99px;transition:width .3s}
+.bar.over i{background:var(--pk)}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+.banner{background:var(--soft);border:3px solid var(--pk);border-radius:22px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner p{margin:0;font-size:14px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.btn{background:var(--ac);color:#fff;border-radius:99px;padding:11px 20px;font-weight:700;white-space:nowrap}
+.btn.w{width:100%;margin-top:12px;padding:14px;font-size:16px}
+.btn.ghost{background:var(--soft);color:var(--ac);border:3px solid var(--line)}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;padding:11px;border-radius:99px;background:var(--soft);border:3px solid var(--line);font-weight:700}
+.seg button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip{padding:8px 12px;border-radius:99px;background:var(--soft);border:3px solid var(--line);font-size:14px}
+.chip.on{border-color:var(--pk);font-weight:700}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--tx);background:var(--soft);border:3px solid var(--line);border-radius:16px;padding:11px 12px}
+textarea{min-height:90px;resize:vertical;font-size:13px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--pk);outline-offset:1px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px solid var(--soft);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
+.em{font-size:24px;width:34px;text-align:center}
+.rm{flex:1;min-width:90px}.rm b{display:block;font-size:15px}.rm small{color:var(--sub);font-size:12px;word-break:break-all}
+.amt{font-weight:800;white-space:nowrap}.amt.inc{color:var(--ok)}
+.x{background:none;font-size:18px;padding:4px 6px}
+.cf{display:flex;gap:6px;align-items:center;font-size:13px}
+.cf button{border-radius:99px;padding:6px 12px;background:var(--bad);color:#fff;font-weight:700}
+.cf button+button{background:var(--soft);color:var(--tx)}
+.empty{text-align:center;color:var(--sub);padding:14px 0;font-size:14px}
+.cat{margin:10px 0}.cat div:first-child{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.cat .bar{margin-top:0;height:12px;border-width:2px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -4px 0 var(--line);z-index:5}
+nav div{display:flex;width:100%;max-width:520px;gap:4px}
+nav button{flex:1;background:none;border-radius:16px;padding:6px 0;font-size:11px;color:var(--sub)}
+nav button span{display:block;font-size:22px}
+nav button.on{background:var(--soft);color:var(--ac);font-weight:700}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90%}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.note{font-size:12px;color:var(--sub);line-height:1.6;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+const KEY='yuru-kakeibo-v1';
+const EC={'食費':'🍙','日用品':'🧻','交通費':'🚃','美容':'💄','洋服':'👗','趣味':'🎀','医療':'💊','交際費':'🥂','その他':'🌷'};
+const IC={'給料':'💼','お小遣い':'🎁','臨時収入':'✨','その他':'🌷'};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const mon=d=>addD(d,-((d.getDay()+6)%7));
+const T=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const md=d=>(d.getMonth()+1)+'/'+d.getDate();
+const fy=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP')+'円';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let storageOk=true;
+const defaults=()=>({budget:10000,start:fmt(T()),records:[],goal:0,saved:0,incDays:[]});
+function load(){try{const r=localStorage.getItem(KEY);if(r)return Object.assign(defaults(),JSON.parse(r))}catch(e){storageOk=false}return defaults()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storageOk=false}}
+let S=load();save();
+let tab='home',form={type:'exp',cat:'食費',date:fmt(T()),amount:'',memo:''},ui={del:null,imp:false,exp:''},impText='',incForm={label:'給料',day:25};
+
+function calc(){
+  const t=T(),cur=mon(t);let first=parse(S.start);
+  S.records.forEach(r=>{const d=parse(r.date);if(d<first)first=d});
+  let w=mon(first),carry=0,info;const sp={};
+  S.records.forEach(r=>{if(r.type==='exp'){const k=fmt(mon(parse(r.date)));sp[k]=(sp[k]||0)+r.amount}});
+  while(w<=cur){const b=S.budget+carry,s=sp[fmt(w)]||0;info={start:w,carry,budget:b,spent:s,left:b-s};carry=b-s;w=addD(w,7)}
+  return info;
+}
+const weekRecs=c=>{const a=fmt(c.start),b=fmt(addD(c.start,6));return S.records.filter(r=>r.date>=a&&r.date<=b)};
+const sorted=()=>S.records.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+const sum=(l,t)=>l.filter(r=>r.type===t).reduce((a,r)=>a+r.amount,0);
+
+function reminders(){
+  const t=T(),out=[];
+  S.incDays.forEach(inc=>{
+    [-1,0,1].forEach(o=>{
+      const dim=new Date(t.getFullYear(),t.getMonth()+o+1,0).getDate();
+      const occ=new Date(t.getFullYear(),t.getMonth()+o,Math.min(inc.day,dim));
+      const a=addD(occ,-2),b=addD(occ,7);
+      if(t>=a&&t<=b){
+        const done=S.records.some(r=>r.type==='inc'&&r.cat===inc.label&&r.date>=fmt(a)&&r.date<=fmt(b));
+        if(!done)out.push({inc,occ,diff:Math.round((occ-t)/864e5)});
+      }
+    });
+  });
+  return out;
+}
+
+function row(r,del){
+  const e=(r.type==='inc'?IC:EC)[r.cat]||'🌷';
+  const d=parse(r.date);
+  let x='';
+  if(del)x=ui.del===r.id?`<span class="cf">削除する？<button data-a="delyes" data-v="${r.id}">はい</button><button data-a="delno">やめる</button></span>`:`<button class="x" data-a="del" data-v="${r.id}" aria-label="削除">🗑</button>`;
+  return `<div class="row"><span class="em">${e}</span><div class="rm"><b>${esc(r.cat)}</b><small>${md(d)}${r.memo?' ・'+esc(r.memo):''}</small></div><span class="amt ${r.type}">${r.type==='inc'?'+':'−'}${r.amount.toLocaleString('ja-JP')}円</span>${x}</div>`;
+}
+
+function home(){
+  const c=calc(),wr=weekRecs(c);
+  const pct=c.budget>0?Math.round(c.spent/c.budget*100):(c.spent>0?100:0);
+  const cs=c.carry>0?'+'+fy(c.carry):fy(c.carry);
+  const rm=reminders().map(r=>{
+    const msg=r.diff>0?`「${esc(r.inc.label)}」の日（${md(r.occ)}）まであと${r.diff}日。そろそろ記録の準備を💰`:r.diff===0?`今日は「${esc(r.inc.label)}」の日。収入を記録しよう💰`:`「${esc(r.inc.label)}」の日（${md(r.occ)}）から${-r.diff}日。まだ記録がないよ💰`;
+    return `<div class="banner"><p>${msg}</p><button class="btn" data-a="goRec" data-v="${esc(r.inc.label)}|${fmt(r.occ)}">記録する</button></div>`;
+  }).join('');
+  const rec=sorted().slice(0,5);
+  return `${rm}<div class="card"><div class="sub" style="margin:0 0 6px">${md(c.start)}（月）〜${md(addD(c.start,6))}（日）</div>
+  <div class="sub" style="margin:0">今週使える金額</div><div class="big ${c.budget<0?'neg':''}">${fy(c.budget)}</div>
+  <div class="sub">基本 ${fy(S.budget)} ＋ 繰越 ${cs}</div>
+  <div class="bar ${c.left<0?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></div>
+  <div class="grid"><div class="box"><b>${fy(c.spent)}</b><span>今週の支出</span></div><div class="box"><b class="${c.left<0?'neg':'pos'}">${fy(c.left)}</b><span>残り</span></div><div class="box"><b>${c.budget>0?pct+'%':'—'}</b><span>使用率</span></div></div>
+  <div class="grid g2"><div class="box"><b>${fy(sum(wr,'inc'))}</b><span>今週の収入</span></div><div class="box"><b>${wr.length}件</b><span>今週の記録</span></div></div></div>
+  <div class="card"><h2>最近の記録</h2>${rec.length?rec.map(r=>row(r,false)).join(''):'<div class="empty">まだ記録がないよ。「記録」から入れてみよう🌷</div>'}</div>`;
+}
+
+function rec(){
+  const cats=form.type==='exp'?EC:IC;
+  const list=sorted().slice(0,100);
+  return `<div class="card"><h2>きろく</h2>
+  <div class="seg"><button class="${form.type==='exp'?'on':''}" data-a="type" data-v="exp">支出</button><button class="${form.type==='inc'?'on':''}" data-a="type" data-v="inc">収入</button></div>
+  <label for="amt">金額（円）</label><input id="amt" type="number" inputmode="numeric" min="1" placeholder="1000" value="${esc(form.amount)}" data-f="amount">
+  <label>カテゴリー</label><div class="chips">${Object.keys(cats).map(k=>`<button class="chip ${form.cat===k?'on':''}" data-a="cat" data-v="${k}">${cats[k]} ${k}</button>`).join('')}</div>
+  <label for="dt">日付</label><input id="dt" type="date" value="${form.date}" data-f="date">
+  <label for="memo">メモ（なくてOK）</label><input id="memo" type="text" maxlength="40" value="${esc(form.memo)}" data-f="memo">
+  <button class="btn w" data-a="save">記録する</button></div>
+  <div class="card"><h2>記録の一覧</h2>${list.length?list.map(r=>row(r,true)).join(''):'<div class="empty">記録するとここに並ぶよ</div>'}</div>`;
+}
+
+function ana(){
+  const c=calc(),wr=weekRecs(c).filter(r=>r.type==='exp'),by={};
+  wr.forEach(r=>by[r.cat]=(by[r.cat]||0)+r.amount);
+  const ks=Object.keys(by).sort((a,b)=>by[b]-by[a]),tot=c.spent||1;
+  const ti=sum(S.records,'inc'),te=sum(S.records,'exp');
+  return `<div class="card"><h2>今週のカテゴリー別支出</h2><div class="sub" style="margin:-6px 0 8px">${md(c.start)}〜${md(addD(c.start,6))}</div>
+  ${ks.length?ks.map(k=>`<div class="cat"><div><span>${EC[k]||'🌷'} ${esc(k)}</span><b>${fy(by[k])}（${Math.round(by[k]/tot*100)}%）</b></div><div class="bar"><i style="width:${Math.round(by[k]/tot*100)}%"></i></div></div>`).join(''):'<div class="empty">今週の支出はまだないよ</div>'}</div>
+  <div class="card"><h2>全期間の合計</h2><div class="grid"><div class="box"><b class="pos">${fy(ti)}</b><span>収入</span></div><div class="box"><b>${fy(te)}</b><span>支出</span></div><div class="box"><b class="${ti-te<0?'neg':''}">${fy(ti-te)}</b><span>収支</span></div></div></div>`;
+}
+
+function sav(){
+  const rate=S.goal>0?Math.round(S.saved/S.goal*100):0;
+  return `<div class="card"><h2>貯金</h2><div class="sub" style="margin:0">現在の貯金額</div><div class="big">${fy(S.saved)}</div>
+  <div class="sub">目標 ${fy(S.goal)} ／ 達成率 ${S.goal>0?rate+'%':'—'}</div>
+  <div class="bar"><i style="width:${Math.min(100,Math.max(0,rate))}%"></i></div></div>
+  <div class="card"><h2>貯金を更新</h2><label for="goal">貯金目標（円）</label><input id="goal" type="number" inputmode="numeric" min="0" value="${S.goal}">
+  <label for="saved">現在の貯金額（円）</label><input id="saved" type="number" inputmode="numeric" min="0" value="${S.saved}">
+  <button class="btn w" data-a="saveSav">保存する</button></div>`;
+}
+
+function set(){
+  return `<div class="card"><h2>毎週の基本予算</h2><label for="bud">1週間（月〜日）に使える金額（円）</label><input id="bud" type="number" inputmode="numeric" min="0" value="${S.budget}">
+  <button class="btn w" data-a="saveBud">保存する</button>
+  <p class="note">使い残し・使いすぎは翌週へ繰り越されます。変更は繰越の計算も含めて全期間に反映されます。</p></div>
+  <div class="card"><h2>収入日のお知らせ</h2>
+  ${S.incDays.length?S.incDays.map(d=>`<div class="row"><span class="em">${IC[d.label]||'🌷'}</span><div class="rm"><b>${esc(d.label)}</b><small>毎月${d.day}日（2日前から知らせます）</small></div><button class="x" data-a="delInc" data-v="${d.id}" aria-label="削除">🗑</button></div>`).join(''):'<div class="empty">まだ登録がないよ</div>'}
+  <label for="il">種類</label><select id="il" data-f="inclabel">${Object.keys(IC).map(k=>`<option ${incForm.label===k?'selected':''}>${k}</option>`).join('')}</select>
+  <label for="id">毎月何日？（月末より大きい日は月末になります）</label><input id="id" type="number" inputmode="numeric" min="1" max="31" value="${incForm.day}" data-f="incday">
+  <button class="btn w" data-a="addInc">追加する</button>
+  <p class="note">アプリを開いたとき、収入日の2日前からホームに知らせが出ます。記録すると消えます。</p></div>
+  <div class="card"><h2>バックアップ</h2>
+  <button class="btn w ghost" style="margin-top:0" data-a="export">バックアップを作る</button>
+  ${ui.exp?`<label for="ex">下の文字をコピーして、メモなどに保存してね</label><textarea id="ex" readonly>${esc(ui.exp)}</textarea><button class="btn w" data-a="copy">コピーする</button>`:''}
+  <label for="im" style="margin-top:18px">バックアップから戻す（貼り付け）</label><textarea id="im" data-f="imp" placeholder="コピーしたバックアップを貼り付け">${esc(impText)}</textarea>
+  ${ui.imp?`<div class="cf" style="margin-top:10px">いまのデータは上書きされます。戻す？<button data-a="impYes">はい</button><button data-a="impNo">やめる</button></div>`:`<button class="btn w ghost" data-a="impAsk">この内容で戻す</button>`}
+  <p class="note">データはこの端末・このブラウザの中だけに保存されます。ブラウザのデータ削除や機種変更で消えるので、ときどきバックアップを取ってね。${storageOk?'':'<br><b class="neg">いまのブラウザでは保存できない状態です。</b>'}</p></div>`;
+}
+
+const TABS=[['home','🏠','ホーム'],['rec','✏️','記録'],['ana','🍰','分析'],['sav','🐷','貯金'],['set','⚙️','設定']];
+function render(){
+  const v={home,rec,ana,sav,set}[tab]();
+  document.getElementById('app').innerHTML=`<h1>🌸 ゆる家計簿 🌸</h1>${v}<nav><div>${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</div></nav>`;
+}
+let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)}
+const val=id=>parseInt(document.getElementById(id).value,10);
+
+function act(a,v){
+  if(a==='tab'){tab=v;ui.del=null;ui.imp=false;render();window.scrollTo(0,0);return}
+  if(a==='type'){form.type=v;form.cat=Object.keys(v==='exp'?EC:IC)[0]}
+  else if(a==='cat'){form.cat=v}
+  else if(a==='goRec'){const p=v.split('|');tab='rec';form.type='inc';form.cat=p[0];form.date=p[1];window.scrollTo(0,0)}
+  else if(a==='save'){
+    const n=parseInt(form.amount,10);
+    if(!(n>0)){toast('金額を入れてね');return}
+    if(!form.date){toast('日付を選んでね');return}
+    S.records.push({id:Date.now(),type:form.type,amount:n,cat:form.cat,date:form.date,memo:form.memo.trim()});
+    form.amount='';form.memo='';save();toast('記録したよ🌷');
+  }
+  else if(a==='del'){ui.del=Number(v)}
+  else if(a==='delno'){ui.del=null}
+  else if(a==='delyes'){S.records=S.records.filter(r=>r.id!==Number(v));ui.del=null;save();toast('削除したよ')}
+  else if(a==='saveBud'){const n=val('bud');if(!(n>=0)){toast('金額を入れてね');return}S.budget=n;save();toast('保存したよ')}
+  else if(a==='saveSav'){const g=val('goal'),s=val('saved');if(!(g>=0)||!(s>=0)){toast('金額を入れてね');return}S.goal=g;S.saved=s;save();toast('保存したよ🐷')}
+  else if(a==='addInc'){const d=parseInt(incForm.day,10);if(!(d>=1&&d<=31)){toast('1〜31の日を入れてね');return}S.incDays.push({id:Date.now(),label:incForm.label,day:d});save();toast('追加したよ')}
+  else if(a==='delInc'){S.incDays=S.incDays.filter(d=>d.id!==Number(v));save()}
+  else if(a==='export'){ui.exp=JSON.stringify(S)}
+  else if(a==='copy'){
+    const ta=document.getElementById('ex');ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+    if(!ok&&navigator.clipboard){navigator.clipboard.writeText(ui.exp).then(()=>toast('コピーしたよ'),()=>toast('長押しでコピーしてね'));return}
+    toast(ok?'コピーしたよ':'長押しでコピーしてね');return;
+  }
+  else if(a==='impAsk'){
+    try{const d=JSON.parse(impText);if(!d||!Array.isArray(d.records))throw 0;ui.imp=true}catch(e){toast('バックアップの形式が違うみたい');return}
+  }
+  else if(a==='impNo'){ui.imp=false}
+  else if(a==='impYes'){
+    try{const d=JSON.parse(impText);S=Object.assign(defaults(),d);save();impText='';ui.imp=false;ui.exp='';toast('戻したよ🌸')}catch(e){toast('戻せませんでした')}
+  }
+  render();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
+document.addEventListener('input',e=>{
+  const f=e.target.dataset.f;if(!f)return;const v=e.target.value;
+  if(f==='amount'||f==='memo'||f==='date')form[f]=v;
+  else if(f==='imp'){impText=v;ui.imp=false}
+  else if(f==='inclabel')incForm.label=v;
+  else if(f==='incday')incForm.day=v;
+});
+render();
+</script>
+</body>
+</html>
